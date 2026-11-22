@@ -63,23 +63,41 @@ class CurvedGradingStrategy(GradingStrategy):
 
 
 # --- Factory Pattern (Creational) ---
+class GradeReport:
+    """Product Interface: Base class for all report formats."""
+    def format(self, student_info: dict, grades: list) -> str:
+        raise NotImplementedError
+
+
+class DetailedReport(GradeReport):
+    """Concrete Product 1: Detailed tabular report."""
+    def format(self, student_info: dict, grades: list) -> str:
+        lines = [
+            f"--- GRADE REPORT: {student_info['name']} ({student_info['roll']}) ---",
+            f"{'Course':<12} {'Marks':<10} {'Grade':<8} {'GP':<5}",
+            "-" * 40
+        ]
+        for g in grades:
+            lines.append(f"{g['course_code']:<12} {g['total_marks']:<10.1f} {g['grade']:<8} {g['grade_point']:<5.2f}")
+        lines.append("-" * 40)
+        return "\n".join(lines)
+
+
+class SimpleReport(GradeReport):
+    """Concrete Product 2: Single-line summary report."""
+    def format(self, student_info: dict, grades: list) -> str:
+        summary = ", ".join([f"{g['course_code']}: {g['grade']}" for g in grades])
+        return f"[{student_info['roll']} - {student_info['name']}] -> {summary}"
+
+
 class GradeReportFactory:
-    """Creates report formatters."""
+    """Factory: Instantiates and returns the appropriate GradeReport product."""
     @staticmethod
-    def format_report(student_info: dict, grades: list, report_type="detailed") -> str:
-        if report_type == "simple":
-            summary = ", ".join([f"{g['course_code']}: {g['grade']}" for g in grades])
-            return f"[{student_info['roll']} - {student_info['name']}] -> {summary}"
-        elif report_type == "detailed":
-            lines = [
-                f"--- GRADE REPORT: {student_info['name']} ({student_info['roll']}) ---",
-                f"{'Course':<12} {'Marks':<10} {'Grade':<8} {'GP':<5}",
-                "-" * 40
-            ]
-            for g in grades:
-                lines.append(f"{g['course_code']:<12} {g['total_marks']:<10.1f} {g['grade']:<8} {g['grade_point']:<5.2f}")
-            lines.append("-" * 40)
-            return "\n".join(lines)
+    def get_report(report_type="detailed") -> GradeReport:
+        if report_type == "detailed":
+            return DetailedReport()
+        elif report_type == "simple":
+            return SimpleReport()
         else:
             raise ValueError(f"Unknown report type: {report_type}")
 

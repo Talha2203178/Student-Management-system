@@ -44,15 +44,19 @@ def test_grade_report_factory():
     student = {"roll": "2203178", "name": "Talha"}
     grades = [{"course_code": "CSE 3206", "total_marks": 85.0, "grade": "A+", "grade_point": 4.00}]
 
-    detailed = GradeReportFactory.format_report(student, grades, "detailed")
-    assert "CSE 3206" in detailed
-    assert "2203178" in detailed
+    detailed_report = GradeReportFactory.get_report("detailed")
+    assert detailed_report.__class__.__name__ == "DetailedReport"
+    detailed_text = detailed_report.format(student, grades)
+    assert "CSE 3206" in detailed_text
+    assert "2203178" in detailed_text
 
-    simple = GradeReportFactory.format_report(student, grades, "simple")
-    assert "[2203178 - Talha] -> CSE 3206: A+" in simple
+    simple_report = GradeReportFactory.get_report("simple")
+    assert simple_report.__class__.__name__ == "SimpleReport"
+    simple_text = simple_report.format(student, grades)
+    assert "[2203178 - Talha] -> CSE 3206: A+" in simple_text
 
     with pytest.raises(ValueError):
-        GradeReportFactory.format_report(student, grades, "unknown_type")
+        GradeReportFactory.get_report("unknown_type")
 
 
 # --- 4. Module 1: Student Manager Test ---

@@ -53,12 +53,12 @@ def main():
 
     # 4. Demonstrate Factory Pattern
     print("\n--- Factory Pattern Demonstration (Reports) ---")
-    detailed_report = GradeReportFactory.format_report(student, grades, "detailed")
-    print(detailed_report)
+    detailed_report = GradeReportFactory.get_report("detailed")
+    print(detailed_report.format(student, grades))
 
-    simple_report = GradeReportFactory.format_report(student, grades, "simple")
+    simple_report = GradeReportFactory.get_report("simple")
     print("\nSummary Format:")
-    print(simple_report)
+    print(simple_report.format(student, grades))
     print("\n[Done] Core logic executed successfully (GUI scheduled for future).")
 
 if __name__ == "__main__":
