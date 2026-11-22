@@ -39,7 +39,7 @@ class RUETGradingStrategy(GradingStrategy):
 class CurvedGradingStrategy(GradingStrategy):
     """Curved scale: adds a 5 mark curve (capped at 100)"""
     def evaluate(self, marks: float):
-        curved = min(100.0, marks + 5.0)
+        curved = min(100.0, float(marks + 5.0))
         if curved >= 80:
             return "A+", 4.00
         elif curved >= 75:
