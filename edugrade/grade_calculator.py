@@ -1,18 +1,12 @@
-# Module 2: Grade Calculation & Evaluation
-# Design Patterns:
-# - Strategy Pattern (Behavioral): RUETGradingStrategy vs CurvedGradingStrategy
-# - Factory Pattern (Creational): GradeReportFactory
 from edugrade.db import Database
 
 
-# --- Strategy Pattern (Behavioral) ---
 class GradingStrategy:
     def evaluate(self, marks: float):
         raise NotImplementedError
 
 
 class RUETGradingStrategy(GradingStrategy):
-    """Standard RUET Grading Scale"""
     def evaluate(self, marks: float):
         if marks >= 80:
             return "A+", 4.00
@@ -37,7 +31,6 @@ class RUETGradingStrategy(GradingStrategy):
 
 
 class CurvedGradingStrategy(GradingStrategy):
-    """Curved scale: adds a 5 mark curve (capped at 100)"""
     def evaluate(self, marks: float):
         curved = min(100.0, marks + 5.0)
         if curved >= 80:
@@ -62,15 +55,12 @@ class CurvedGradingStrategy(GradingStrategy):
             return "F", 0.00
 
 
-# --- Factory Pattern (Creational) ---
 class GradeReport:
-    """Product Interface: Base class for all report formats."""
     def format(self, student_info: dict, grades: list) -> str:
         raise NotImplementedError
 
 
 class DetailedReport(GradeReport):
-    """Concrete Product 1: Detailed tabular report."""
     def format(self, student_info: dict, grades: list) -> str:
         lines = [
             f"--- GRADE REPORT: {student_info['name']} ({student_info['roll']}) ---",
@@ -84,14 +74,12 @@ class DetailedReport(GradeReport):
 
 
 class SimpleReport(GradeReport):
-    """Concrete Product 2: Single-line summary report."""
     def format(self, student_info: dict, grades: list) -> str:
         summary = ", ".join([f"{g['course_code']}: {g['grade']}" for g in grades])
         return f"[{student_info['roll']} - {student_info['name']}] -> {summary}"
 
 
 class GradeReportFactory:
-    """Factory: Instantiates and returns the appropriate GradeReport product."""
     @staticmethod
     def get_report(report_type="detailed") -> GradeReport:
         if report_type == "detailed":
@@ -102,7 +90,6 @@ class GradeReportFactory:
             raise ValueError(f"Unknown report type: {report_type}")
 
 
-# --- Module 2 Class ---
 class GradeCalculator:
     def __init__(self, db=None, default_strategy=None):
         self.db = db or Database()
@@ -128,6 +115,3 @@ class GradeCalculator:
         cur = self.db.get_connection().cursor()
         cur.execute("SELECT * FROM marks WHERE student_id = ?", (student_id,))
         return [dict(row) for row in cur.fetchall()]
-
-    # TODO: Add course credit weights (need Course Module 3)
-    # TODO: Build desktop UI tab for marks entry

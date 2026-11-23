@@ -1,10 +1,6 @@
 import sqlite3
 
 class Database:
-    """
-    Design Pattern: Singleton (Creational)
-    Ensures single database connection to edugrade.db.
-    """
     _instance = None
 
     def __new__(cls, db_name="edugrade.db"):

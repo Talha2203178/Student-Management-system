@@ -1,7 +1,3 @@
-"""Rudimentary UI for EduGrade Prototype
-Branch: feature/rudimentary-ui
-Connects directly to the existing 2 core modules without modifying them.
-"""
 import sys
 from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout,
@@ -24,7 +20,6 @@ class RudimentaryEduGradeUI(QWidget):
         self.setWindowTitle("EduGrade - Basic Prototype UI")
         self.resize(650, 600)
 
-        # Core Backend instances (using existing modules)
         self.db = Database()
         self.student_mgr = StudentManager(self.db)
         self.calc = GradeCalculator(self.db)
@@ -35,7 +30,6 @@ class RudimentaryEduGradeUI(QWidget):
     def _setup_ui(self):
         layout = QVBoxLayout(self)
 
-        # ---------------- Section 1: Student Management ----------------
         box_student = QGroupBox("1. Register Student (Module 1)")
         layout_stu = QHBoxLayout(box_student)
 
@@ -54,7 +48,6 @@ class RudimentaryEduGradeUI(QWidget):
         layout_stu.addWidget(btn_add_student)
         layout.addWidget(box_student)
 
-        # ---------------- Section 2: Marks & Strategy Pattern ----------------
         box_marks = QGroupBox("2. Record Marks & Strategy Pattern (Module 2)")
         layout_marks = QVBoxLayout(box_marks)
 
@@ -88,7 +81,6 @@ class RudimentaryEduGradeUI(QWidget):
 
         layout.addWidget(box_marks)
 
-        # ---------------- Section 3: Reports & Factory Pattern ----------------
         box_report = QGroupBox("3. Generate Report (Factory Pattern)")
         layout_rep = QVBoxLayout(box_report)
 
@@ -111,7 +103,6 @@ class RudimentaryEduGradeUI(QWidget):
         layout.addWidget(box_report)
 
     def _load_students(self):
-        """Populates the student combo dropdown from the database."""
         students = self.student_mgr.get_students()
         self.combo_student.clear()
         for s in students:
@@ -132,7 +123,6 @@ class RudimentaryEduGradeUI(QWidget):
             self.input_roll.clear()
             self.input_name.clear()
             self._load_students()
-            # Select the newly added student
             self.combo_student.setCurrentIndex(self.combo_student.count() - 1)
         except Exception as e:
             QMessageBox.warning(self, "Error", str(e))
@@ -151,11 +141,9 @@ class RudimentaryEduGradeUI(QWidget):
 
         try:
             marks = float(marks_str)
-            # Pick Strategy
             strat_choice = self.combo_strategy.currentData()
             strategy = RUETGradingStrategy() if strat_choice == "ruet" else CurvedGradingStrategy()
 
-            # Record in DB using strategy
             self.calc.record_marks(student_id, course_code, marks, strategy=strategy)
             grade, gp = strategy.evaluate(marks)
 
@@ -175,7 +163,6 @@ class RudimentaryEduGradeUI(QWidget):
         if not student_id:
             return
 
-        # Fetch student and marks
         students = self.student_mgr.get_students()
         student = next((s for s in students if s["id"] == student_id), None)
         if not student:
@@ -186,7 +173,6 @@ class RudimentaryEduGradeUI(QWidget):
             self.txt_output.setText("No marks recorded yet for this student.")
             return
 
-        # Use Factory Pattern
         fmt = self.combo_format.currentData()
         report_generator = GradeReportFactory.get_report(fmt)
         output_text = report_generator.format(student, grades)

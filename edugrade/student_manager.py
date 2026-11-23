@@ -1,8 +1,6 @@
-# Module 1: Student Management
 from edugrade.db import Database
 
 class StudentManager:
-    """Manages student records in SQLite."""
     def __init__(self, db=None):
         self.db = db or Database()
 
@@ -31,6 +29,3 @@ class StudentManager:
         cur.execute("SELECT * FROM students WHERE roll = ?", (roll.strip(),))
         row = cur.fetchone()
         return dict(row) if row else None
-
-    # TODO: Add delete student feature
-    # TODO: Add student email and phone fields
