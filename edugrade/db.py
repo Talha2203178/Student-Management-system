@@ -32,6 +32,14 @@ class Database:
                 FOREIGN KEY (student_id) REFERENCES students(id)
             )
         """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS courses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code TEXT UNIQUE NOT NULL,
+                title TEXT NOT NULL,
+                credit REAL NOT NULL
+            )
+        """)
         self.conn.commit()
 
     def get_connection(self):

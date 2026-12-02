@@ -2,6 +2,7 @@ import pytest
 from unittest.mock import MagicMock
 from edugrade.db import Database
 from edugrade.student_manager import StudentManager
+from edugrade.course_manager import CourseManager
 from edugrade.grade_calculator import (
     GradeCalculator,
     RUETGradingStrategy,
@@ -84,4 +85,45 @@ def test_grade_calculator_with_mock():
 
     assert mid == 10
     mock_cursor.execute.assert_called_once()
+    mock_conn.commit.assert_called_once()
+
+
+def test_course_manager(tmp_path):
+    db_file = str(tmp_path / "courses_test.db")
+    Database._instance = None
+    db = Database(db_file)
+    mgr = CourseManager(db)
+
+    cid = mgr.add_course("cse 3206", "Software Engineering Sessional", 1.5)
+    assert cid > 0
+
+    course = mgr.get_course_by_code("CSE 3206")
+    assert course is not None
+    assert course["credit"] == 1.5
+    assert len(mgr.get_courses()) == 1
+
+    with pytest.raises(ValueError):
+        mgr.add_course("CSE 3206", "Duplicate Course", 3.0)
+
+    with pytest.raises(ValueError):
+        mgr.add_course("CSE 3201", "Invalid Credit", 0)
+
+    Database._instance = None
+
+
+def test_course_manager_with_mock():
+    mock_db = MagicMock()
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+
+    mock_db.get_connection.return_value = mock_conn
+    mock_conn.cursor.return_value = mock_cursor
+    mock_cursor.fetchone.return_value = None
+    mock_cursor.lastrowid = 5
+
+    mgr = CourseManager(db=mock_db)
+    cid = mgr.add_course("CSE 3201", "Operating Systems", 3.0)
+
+    assert cid == 5
+    mock_cursor.execute.assert_called()
     mock_conn.commit.assert_called_once()
