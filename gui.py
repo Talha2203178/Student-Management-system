@@ -1,8 +1,8 @@
 import sys
 from PySide6.QtWidgets import (
-    QApplication, QWidget, QVBoxLayout, QHBoxLayout,
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
     QLabel, QLineEdit, QPushButton, QComboBox, QTextEdit,
-    QMessageBox, QGroupBox, QFileDialog
+    QMessageBox, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog
 )
 from edugrade.db import Database
 from edugrade.student_manager import StudentManager
@@ -19,8 +19,8 @@ from edugrade.transcript_service import TranscriptService
 class RudimentaryEduGradeUI(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("EduGrade - Basic Prototype UI")
-        self.resize(700, 720)
+        self.setWindowTitle("EduGrade - Prototype UI")
+        self.resize(750, 520)
 
         self.db = Database()
         self.student_mgr = StudentManager(self.db)
@@ -32,14 +32,36 @@ class RudimentaryEduGradeUI(QWidget):
         )
 
         self._setup_ui()
-        self._load_students()
-        self._load_courses()
+        self._refresh_all()
 
     def _setup_ui(self):
-        layout = QVBoxLayout(self)
+        root_layout = QVBoxLayout(self)
+        self.tabs = QTabWidget()
+        root_layout.addWidget(self.tabs)
 
-        box_student = QGroupBox("1. Register Student (Module 1)")
-        layout_stu = QHBoxLayout(box_student)
+        self.tab_students = QWidget()
+        self.tab_courses = QWidget()
+        self.tab_marks = QWidget()
+        self.tab_gpa = QWidget()
+        self.tab_transcripts = QWidget()
+
+        self.tabs.addTab(self.tab_students, "1. Students")
+        self.tabs.addTab(self.tab_courses, "2. Courses")
+        self.tabs.addTab(self.tab_marks, "3. Marks")
+        self.tabs.addTab(self.tab_gpa, "4. GPA & Stats")
+        self.tabs.addTab(self.tab_transcripts, "5. Transcripts")
+
+        self._build_students_tab()
+        self._build_courses_tab()
+        self._build_marks_tab()
+        self._build_gpa_tab()
+        self._build_transcripts_tab()
+
+        self.tabs.currentChanged.connect(self._on_tab_changed)
+
+    def _build_students_tab(self):
+        layout = QVBoxLayout(self.tab_students)
+        form = QHBoxLayout()
 
         self.input_roll = QLineEdit()
         self.input_roll.setPlaceholderText("Roll (e.g. 2203178)")
@@ -47,17 +69,21 @@ class RudimentaryEduGradeUI(QWidget):
         self.input_name.setPlaceholderText("Name (e.g. Talha)")
         self.input_dept = QLineEdit("CSE")
 
-        btn_add_student = QPushButton("Add Student")
-        btn_add_student.clicked.connect(self._handle_add_student)
+        btn_add = QPushButton("Add Student")
+        btn_add.clicked.connect(self._handle_add_student)
 
-        layout_stu.addWidget(self.input_roll)
-        layout_stu.addWidget(self.input_name)
-        layout_stu.addWidget(self.input_dept)
-        layout_stu.addWidget(btn_add_student)
-        layout.addWidget(box_student)
+        form.addWidget(self.input_roll)
+        form.addWidget(self.input_name)
+        form.addWidget(self.input_dept)
+        form.addWidget(btn_add)
+        layout.addLayout(form)
 
-        box_course = QGroupBox("2. Register Course (Module 2)")
-        layout_crs = QHBoxLayout(box_course)
+        self.table_students = self._create_table(["ID", "Roll", "Name", "Department"])
+        layout.addWidget(self.table_students)
+
+    def _build_courses_tab(self):
+        layout = QVBoxLayout(self.tab_courses)
+        form = QHBoxLayout()
 
         self.input_course_code = QLineEdit()
         self.input_course_code.setPlaceholderText("Code (e.g. CSE 3206)")
@@ -65,102 +91,203 @@ class RudimentaryEduGradeUI(QWidget):
         self.input_course_title.setPlaceholderText("Title (e.g. SE Sessional)")
         self.input_course_credit = QLineEdit("3.0")
 
-        btn_add_course = QPushButton("Add Course")
-        btn_add_course.clicked.connect(self._handle_add_course)
+        btn_add = QPushButton("Add Course")
+        btn_add.clicked.connect(self._handle_add_course)
 
-        layout_crs.addWidget(self.input_course_code)
-        layout_crs.addWidget(self.input_course_title)
-        layout_crs.addWidget(self.input_course_credit)
-        layout_crs.addWidget(btn_add_course)
-        layout.addWidget(box_course)
+        form.addWidget(self.input_course_code)
+        form.addWidget(self.input_course_title)
+        form.addWidget(self.input_course_credit)
+        form.addWidget(btn_add)
+        layout.addLayout(form)
 
-        box_marks = QGroupBox("3. Record Marks & Strategy Pattern (Module 3)")
-        layout_marks = QVBoxLayout(box_marks)
+        self.table_courses = self._create_table(["ID", "Code", "Title", "Credit"])
+        layout.addWidget(self.table_courses)
+
+    def _build_marks_tab(self):
+        layout = QVBoxLayout(self.tab_marks)
 
         row1 = QHBoxLayout()
-        row1.addWidget(QLabel("Select Student:"))
-        self.combo_student = QComboBox()
-        row1.addWidget(self.combo_student)
-        row1.addWidget(QLabel("Select Course:"))
+        row1.addWidget(QLabel("Student:"))
+        self.combo_student_marks = QComboBox()
+        self.combo_student_marks.currentIndexChanged.connect(self._refresh_marks_table)
+        row1.addWidget(self.combo_student_marks)
+
+        row1.addWidget(QLabel("Course:"))
         self.combo_course = QComboBox()
         self.combo_course.setEditable(True)
         row1.addWidget(self.combo_course)
-        layout_marks.addLayout(row1)
+        layout.addLayout(row1)
 
         row2 = QHBoxLayout()
         self.input_marks = QLineEdit()
         self.input_marks.setPlaceholderText("Total Marks (0 - 100)")
         row2.addWidget(self.input_marks)
 
-        row2.addWidget(QLabel("Grading Strategy:"))
-        self.combo_strategy = QComboBox()
-        self.combo_strategy.addItem("RUET Standard Scale", "ruet")
-        self.combo_strategy.addItem("Curved Lenient Scale (+5 Bonus)", "curved")
-        row2.addWidget(self.combo_strategy)
+        row2.addWidget(QLabel("Strategy:"))
+        self.combo_strategy_marks = self._create_strategy_combo()
+        row2.addWidget(self.combo_strategy_marks)
 
-        btn_save_mark = QPushButton("Save Mark & Evaluate")
-        btn_save_mark.clicked.connect(self._handle_save_mark)
-        row2.addWidget(btn_save_mark)
-        layout_marks.addLayout(row2)
+        btn_save = QPushButton("Save Mark & Evaluate")
+        btn_save.clicked.connect(self._handle_save_mark)
+        row2.addWidget(btn_save)
+        layout.addLayout(row2)
 
-        layout.addWidget(box_marks)
+        self.table_marks = self._create_table(["Course", "Marks", "Grade", "Grade Point"])
+        layout.addWidget(self.table_marks)
 
-        box_gpa = QGroupBox("4. GPA & Batch Analytics (Module 4)")
-        layout_gpa = QHBoxLayout(box_gpa)
+    def _build_gpa_tab(self):
+        layout = QVBoxLayout(self.tab_gpa)
 
-        self.lbl_gpa = QLabel("Selected SGPA: 0.00")
-        btn_recalc = QPushButton("Recalculate Using Active Strategy")
+        top = QHBoxLayout()
+        top.addWidget(QLabel("Student:"))
+        self.combo_student_gpa = QComboBox()
+        self.combo_student_gpa.currentIndexChanged.connect(self._refresh_gpa_view)
+        top.addWidget(self.combo_student_gpa)
+
+        top.addWidget(QLabel("Strategy:"))
+        self.combo_strategy_gpa = self._create_strategy_combo()
+        top.addWidget(self.combo_strategy_gpa)
+
+        btn_recalc = QPushButton("Recalculate Grades")
         btn_recalc.clicked.connect(self._handle_recalculate)
-        btn_batch = QPushButton("Show Batch Stats")
-        btn_batch.clicked.connect(self._handle_batch_stats)
+        top.addWidget(btn_recalc)
 
-        layout_gpa.addWidget(self.lbl_gpa)
-        layout_gpa.addWidget(btn_recalc)
-        layout_gpa.addWidget(btn_batch)
-        layout.addWidget(box_gpa)
+        btn_refresh = QPushButton("Refresh Stats")
+        btn_refresh.clicked.connect(self._refresh_gpa_view)
+        top.addWidget(btn_refresh)
+        layout.addLayout(top)
 
-        box_report = QGroupBox("5. Transcript & Reports (Module 5 - Factory Pattern)")
-        layout_rep = QVBoxLayout(box_report)
+        self.txt_gpa_stats = QTextEdit()
+        self.txt_gpa_stats.setReadOnly(True)
+        layout.addWidget(self.txt_gpa_stats)
 
-        rep_bar = QHBoxLayout()
-        rep_bar.addWidget(QLabel("Format:"))
+    def _build_transcripts_tab(self):
+        layout = QVBoxLayout(self.tab_transcripts)
+
+        top = QHBoxLayout()
+        top.addWidget(QLabel("Student:"))
+        self.combo_student_report = QComboBox()
+        top.addWidget(self.combo_student_report)
+
+        top.addWidget(QLabel("Format:"))
         self.combo_format = QComboBox()
         self.combo_format.addItem("Full Transcript", "transcript")
         self.combo_format.addItem("Detailed Table", "detailed")
         self.combo_format.addItem("Simple One-Liner", "simple")
-        rep_bar.addWidget(self.combo_format)
+        top.addWidget(self.combo_format)
 
-        btn_gen_rep = QPushButton("Generate Report")
-        btn_gen_rep.clicked.connect(self._handle_generate_report)
-        rep_bar.addWidget(btn_gen_rep)
+        btn_gen = QPushButton("Generate")
+        btn_gen.clicked.connect(self._handle_generate_report)
+        top.addWidget(btn_gen)
 
         btn_export = QPushButton("Export .txt")
         btn_export.clicked.connect(self._handle_export_transcript)
-        rep_bar.addWidget(btn_export)
-
-        layout_rep.addLayout(rep_bar)
+        top.addWidget(btn_export)
+        layout.addLayout(top)
 
         self.txt_output = QTextEdit()
         self.txt_output.setReadOnly(True)
-        layout_rep.addWidget(self.txt_output)
+        layout.addWidget(self.txt_output)
 
-        layout.addWidget(box_report)
+    def _create_table(self, headers):
+        table = QTableWidget()
+        table.setColumnCount(len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        return table
 
-    def _get_selected_strategy(self):
-        strat_choice = self.combo_strategy.currentData()
-        return RUETGradingStrategy() if strat_choice == "ruet" else CurvedGradingStrategy()
+    def _create_strategy_combo(self):
+        combo = QComboBox()
+        combo.addItem("RUET Standard Scale", "ruet")
+        combo.addItem("Curved Lenient Scale (+5 Bonus)", "curved")
+        return combo
 
-    def _load_students(self):
+    def _strategy_from_combo(self, combo):
+        return RUETGradingStrategy() if combo.currentData() == "ruet" else CurvedGradingStrategy()
+
+    def _populate_student_combos(self):
         students = self.student_mgr.get_students()
-        self.combo_student.clear()
-        for s in students:
-            self.combo_student.addItem(f"{s['roll']} - {s['name']}", s["id"])
+        for combo in (self.combo_student_marks, self.combo_student_gpa, self.combo_student_report):
+            current_id = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
+            for s in students:
+                combo.addItem(f"{s['roll']} - {s['name']}", s["id"])
+            if current_id is not None:
+                idx = combo.findData(current_id)
+                if idx >= 0:
+                    combo.setCurrentIndex(idx)
+            combo.blockSignals(False)
 
-    def _load_courses(self):
+    def _refresh_students_table(self):
+        students = self.student_mgr.get_students()
+        self.table_students.setRowCount(len(students))
+        for r, s in enumerate(students):
+            self.table_students.setItem(r, 0, QTableWidgetItem(str(s["id"])))
+            self.table_students.setItem(r, 1, QTableWidgetItem(s["roll"]))
+            self.table_students.setItem(r, 2, QTableWidgetItem(s["name"]))
+            self.table_students.setItem(r, 3, QTableWidgetItem(s["dept"]))
+
+    def _refresh_courses_table(self):
         courses = self.course_mgr.get_courses()
+        self.table_courses.setRowCount(len(courses))
         self.combo_course.clear()
-        for c in courses:
+        for r, c in enumerate(courses):
+            self.table_courses.setItem(r, 0, QTableWidgetItem(str(c["id"])))
+            self.table_courses.setItem(r, 1, QTableWidgetItem(c["code"]))
+            self.table_courses.setItem(r, 2, QTableWidgetItem(c["title"]))
+            self.table_courses.setItem(r, 3, QTableWidgetItem(f"{c['credit']:.1f}"))
             self.combo_course.addItem(c["code"])
+
+    def _refresh_marks_table(self):
+        student_id = self.combo_student_marks.currentData()
+        if not student_id:
+            self.table_marks.setRowCount(0)
+            return
+        grades = self.calc.get_student_grades(student_id)
+        self.table_marks.setRowCount(len(grades))
+        for r, g in enumerate(grades):
+            self.table_marks.setItem(r, 0, QTableWidgetItem(g["course_code"]))
+            self.table_marks.setItem(r, 1, QTableWidgetItem(f"{g['total_marks']:.1f}"))
+            self.table_marks.setItem(r, 2, QTableWidgetItem(g["grade"]))
+            self.table_marks.setItem(r, 3, QTableWidgetItem(f"{g['grade_point']:.2f}"))
+
+    def _refresh_gpa_view(self):
+        student_id = self.combo_student_gpa.currentData()
+        sgpa = self.gpa_calc.calculate_gpa(student_id) if student_id else 0.0
+        stats = self.gpa_calc.get_batch_stats()
+        lines = [
+            f"Selected Student SGPA : {sgpa:.2f}",
+            "-" * 40,
+            f"Total Students        : {stats['count']}",
+            f"Average Batch GPA     : {stats['avg_gpa']:.2f}",
+            f"Highest Batch GPA     : {stats['max_gpa']:.2f}",
+            f"Passed (>= 2.00)      : {stats['passed']}",
+            f"Probation / Failed    : {stats['failed']}",
+        ]
+        self.txt_gpa_stats.setText("\n".join(lines))
+
+    def _refresh_all(self):
+        self._refresh_students_table()
+        self._refresh_courses_table()
+        self._populate_student_combos()
+        self._refresh_marks_table()
+        self._refresh_gpa_view()
+
+    def _on_tab_changed(self, idx):
+        if idx == 0:
+            self._refresh_students_table()
+        elif idx == 1:
+            self._refresh_courses_table()
+        elif idx == 2:
+            self._populate_student_combos()
+            self._refresh_courses_table()
+            self._refresh_marks_table()
+        elif idx == 3:
+            self._populate_student_combos()
+            self._refresh_gpa_view()
+        elif idx == 4:
+            self._populate_student_combos()
 
     def _handle_add_student(self):
         roll = self.input_roll.text().strip()
@@ -176,8 +303,8 @@ class RudimentaryEduGradeUI(QWidget):
             QMessageBox.information(self, "Success", f"Registered student {roll}!")
             self.input_roll.clear()
             self.input_name.clear()
-            self._load_students()
-            self.combo_student.setCurrentIndex(self.combo_student.count() - 1)
+            self._refresh_students_table()
+            self._populate_student_combos()
         except Exception as e:
             QMessageBox.warning(self, "Error", str(e))
 
@@ -195,13 +322,12 @@ class RudimentaryEduGradeUI(QWidget):
             QMessageBox.information(self, "Success", f"Added course {code.upper()}!")
             self.input_course_code.clear()
             self.input_course_title.clear()
-            self._load_courses()
-            self.combo_course.setCurrentIndex(self.combo_course.count() - 1)
+            self._refresh_courses_table()
         except Exception as e:
             QMessageBox.warning(self, "Error", str(e))
 
     def _handle_save_mark(self):
-        student_id = self.combo_student.currentData()
+        student_id = self.combo_student_marks.currentData()
         course_code = self.combo_course.currentText().strip()
         marks_str = self.input_marks.text().strip()
 
@@ -214,7 +340,7 @@ class RudimentaryEduGradeUI(QWidget):
 
         try:
             marks = float(marks_str)
-            strategy = self._get_selected_strategy()
+            strategy = self._strategy_from_combo(self.combo_strategy_marks)
             self.calc.record_marks(student_id, course_code, marks, strategy=strategy)
             grade, gp = strategy.evaluate(marks)
 
@@ -224,39 +350,26 @@ class RudimentaryEduGradeUI(QWidget):
                 f"Course: {course_code}\nMarks: {marks}\nGrade: {grade} (GP: {gp:.2f})"
             )
             self.input_marks.clear()
-            self._handle_generate_report()
+            self._refresh_marks_table()
         except Exception as e:
             QMessageBox.warning(self, "Error", str(e))
 
     def _handle_recalculate(self):
-        student_id = self.combo_student.currentData()
+        student_id = self.combo_student_gpa.currentData()
         if not student_id:
             QMessageBox.warning(self, "Error", "Please select a student first.")
             return
 
-        strategy = self._get_selected_strategy()
+        strategy = self._strategy_from_combo(self.combo_strategy_gpa)
         updated = self.gpa_calc.recalculate_student_grades(student_id, strategy)
         QMessageBox.information(self, "Recalculated", f"Updated {updated} grade record(s).")
-        self._handle_generate_report()
-
-    def _handle_batch_stats(self):
-        stats = self.gpa_calc.get_batch_stats()
-        msg = (
-            f"Total Students: {stats['count']}\n"
-            f"Average GPA: {stats['avg_gpa']:.2f}\n"
-            f"Highest GPA: {stats['max_gpa']:.2f}\n"
-            f"Passed (>= 2.0): {stats['passed']}\n"
-            f"Probation / Failed: {stats['failed']}"
-        )
-        QMessageBox.information(self, "Batch Statistics", msg)
+        self._refresh_gpa_view()
+        self._refresh_marks_table()
 
     def _handle_generate_report(self):
-        student_id = self.combo_student.currentData()
+        student_id = self.combo_student_report.currentData()
         if not student_id:
             return
-
-        gpa = self.gpa_calc.calculate_gpa(student_id)
-        self.lbl_gpa.setText(f"Selected SGPA: {gpa:.2f}")
 
         grades = self.calc.get_student_grades(student_id)
         if not grades:
@@ -268,7 +381,7 @@ class RudimentaryEduGradeUI(QWidget):
         self.txt_output.setText(output_text)
 
     def _handle_export_transcript(self):
-        student_id = self.combo_student.currentData()
+        student_id = self.combo_student_report.currentData()
         if not student_id:
             QMessageBox.warning(self, "Error", "Please select a student first.")
             return
