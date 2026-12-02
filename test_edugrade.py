@@ -3,6 +3,7 @@ from unittest.mock import MagicMock
 from edugrade.db import Database
 from edugrade.student_manager import StudentManager
 from edugrade.course_manager import CourseManager
+from edugrade.gpa_calculator import GPACalculator
 from edugrade.grade_calculator import (
     GradeCalculator,
     RUETGradingStrategy,
@@ -127,3 +128,53 @@ def test_course_manager_with_mock():
     assert cid == 5
     mock_cursor.execute.assert_called()
     mock_conn.commit.assert_called_once()
+
+
+def test_gpa_calculator(tmp_path):
+    db_file = str(tmp_path / "gpa_test.db")
+    Database._instance = None
+    db = Database(db_file)
+
+    sm = StudentManager(db)
+    cm = CourseManager(db)
+    gc = GradeCalculator(db)
+    gpa_calc = GPACalculator(db)
+
+    sid = sm.add_student("2203178", "Talha", "CSE")
+    cm.add_course("CSE 3201", "OS", 3.0)
+    cm.add_course("CSE 3206", "SE Lab", 1.5)
+
+    gc.record_marks(sid, "CSE 3201", 76.0)
+    gc.record_marks(sid, "CSE 3206", 85.0)
+
+    gpa = gpa_calc.calculate_gpa(sid)
+    assert gpa == 3.83
+
+    gpa_calc.set_strategy(CurvedGradingStrategy())
+    updated = gpa_calc.recalculate_student_grades(sid)
+    assert updated == 2
+    assert gpa_calc.calculate_gpa(sid) == 4.0
+
+    stats = gpa_calc.get_batch_stats()
+    assert stats["count"] == 1
+    assert stats["passed"] == 1
+    assert stats["max_gpa"] == 4.0
+
+    Database._instance = None
+
+
+def test_gpa_calculator_with_mock():
+    mock_db = MagicMock()
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+
+    mock_db.get_connection.return_value = mock_conn
+    mock_conn.cursor.return_value = mock_cursor
+    mock_cursor.fetchall.return_value = [
+        {"grade_point": 4.00, "credit": 3.0},
+        {"grade_point": 3.50, "credit": 1.5},
+    ]
+
+    gpa_calc = GPACalculator(db=mock_db)
+    assert gpa_calc.calculate_gpa(1) == 3.83
+    mock_cursor.execute.assert_called_once()
