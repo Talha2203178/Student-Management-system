@@ -79,6 +79,33 @@ class SimpleReport(GradeReport):
         return f"[{student_info['roll']} - {student_info['name']}] -> {summary}"
 
 
+class TranscriptReport(GradeReport):
+    def format(self, student_info: dict, grades: list) -> str:
+        gpa = float(student_info.get("gpa", 0.0))
+        dept = student_info.get("dept", "CSE")
+        status = "PASSED" if gpa >= 2.0 else "PROBATION"
+        lines = [
+            "================================================",
+            "       RUET ACADEMIC TRANSCRIPT (OFFLINE)",
+            "================================================",
+            f"Name: {student_info['name']}  |  Roll: {student_info['roll']}  |  Dept: {dept}",
+            "-" * 48,
+            f"{'Course':<12} {'Credit':<8} {'Marks':<8} {'Grade':<7} {'GP':<5}",
+            "-" * 48,
+        ]
+        total_credits = 0.0
+        for g in grades:
+            cr = float(g.get("credit", 3.0))
+            total_credits += cr
+            lines.append(
+                f"{g['course_code']:<12} {cr:<8.1f} {g['total_marks']:<8.1f} {g['grade']:<7} {g['grade_point']:<5.2f}"
+            )
+        lines.append("-" * 48)
+        lines.append(f"Total Credits: {total_credits:.1f}  |  SGPA: {gpa:.2f}  |  Status: {status}")
+        lines.append("================================================")
+        return "\n".join(lines)
+
+
 class GradeReportFactory:
     @staticmethod
     def get_report(report_type="detailed") -> GradeReport:
@@ -86,6 +113,8 @@ class GradeReportFactory:
             return DetailedReport()
         elif report_type == "simple":
             return SimpleReport()
+        elif report_type == "transcript":
+            return TranscriptReport()
         else:
             raise ValueError(f"Unknown report type: {report_type}")
 

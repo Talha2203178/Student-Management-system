@@ -4,6 +4,7 @@ from edugrade.db import Database
 from edugrade.student_manager import StudentManager
 from edugrade.course_manager import CourseManager
 from edugrade.gpa_calculator import GPACalculator
+from edugrade.transcript_service import TranscriptService
 from edugrade.grade_calculator import (
     GradeCalculator,
     RUETGradingStrategy,
@@ -178,3 +179,64 @@ def test_gpa_calculator_with_mock():
     gpa_calc = GPACalculator(db=mock_db)
     assert gpa_calc.calculate_gpa(1) == 3.83
     mock_cursor.execute.assert_called_once()
+
+
+def test_transcript_service(tmp_path):
+    db_file = str(tmp_path / "transcript_test.db")
+    Database._instance = None
+    db = Database(db_file)
+
+    sm = StudentManager(db)
+    cm = CourseManager(db)
+    gc = GradeCalculator(db)
+    svc = TranscriptService(db)
+
+    sid = sm.add_student("2203178", "Talha", "CSE")
+    cm.add_course("CSE 3206", "SE Sessional", 1.5)
+    gc.record_marks(sid, "CSE 3206", 86.0)
+
+    out_file = str(tmp_path / "transcript.txt")
+    saved = svc.export_transcript(sid, out_file, "transcript")
+    assert saved == out_file
+
+    with open(out_file, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    assert "2203178" in text
+    assert "CSE 3206" in text
+    assert "SGPA: 4.00" in text
+    assert "PASSED" in text
+
+    with pytest.raises(ValueError):
+        svc.generate_transcript(999)
+
+    Database._instance = None
+
+
+def test_transcript_service_with_mock():
+    mock_db = MagicMock()
+    mock_sm = MagicMock()
+    mock_cm = MagicMock()
+    mock_gc = MagicMock()
+    mock_gpa = MagicMock()
+
+    mock_sm.get_students.return_value = [{"id": 1, "roll": "2203178", "name": "Talha", "dept": "CSE"}]
+    mock_cm.get_courses.return_value = [{"code": "CSE 3206", "credit": 1.5}]
+    mock_gc.get_student_grades.return_value = [
+        {"course_code": "CSE 3206", "total_marks": 86.0, "grade": "A+", "grade_point": 4.00}
+    ]
+    mock_gpa.calculate_gpa.return_value = 4.00
+
+    svc = TranscriptService(
+        db=mock_db,
+        student_mgr=mock_sm,
+        course_mgr=mock_cm,
+        grade_calc=mock_gc,
+        gpa_calc=mock_gpa
+    )
+
+    output = svc.generate_transcript(1, "transcript")
+    assert "SGPA: 4.00" in output
+    assert "1.5" in output
+    mock_sm.get_students.assert_called_once()
+    mock_gpa.calculate_gpa.assert_called_once_with(1)
