@@ -1,6 +1,6 @@
 # EduGrade — Offline Student Grading & Academic Evaluation System
 
-- **Author:** Talha (Roll: 2203178)
+- **Author:** A.T.M. Zobayerul Islam (Roll: 2203178)
 - **Email:** 2203178@ruet.ac.bd
 - **Course:** CSE 3206 — Software Engineering Sessional (22 Series, RUET)
 - **Repository:** https://github.com/Talha2203178/Student-Management-system

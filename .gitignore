@@ -19,3 +19,4 @@ htmlcov/
 edugrade.db
 transcript.txt
 *.log
+*.odt
